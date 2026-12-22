@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="ko" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#2563eb" />
+  <link rel="icon" href="data:," />
+  <link rel="manifest" href="/manifest.json" />
+  <title>LabNote - 공대/이공계 실험 데이터 & 리포트 정리기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#eff6ff', 100: '#dbeafe', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+    body { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors">
+
+  <!-- 상단 네비게이션 -->
+  <header class="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">L</div>
+        <div>
+          <h1 class="font-bold text-base leading-tight">LabNote</h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">실험 데이터 & 리포트 정리기</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="scanBtn" onclick="triggerScan()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-brand-600 hover:from-indigo-700 hover:to-brand-700 text-white text-xs font-semibold shadow-sm transition">
+          <span>AI 사진 스캔</span>
+          <span id="quotaBadge" class="ml-1 px-1.5 py-0.5 rounded bg-white/20 text-[10px]">3/3</span>
+        </button>
+        <input type="file" id="imageInput" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event)" />
+
+        <button onclick="toggleTheme()" class="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm" title="다크/라이트 모드">
+          <span id="themeIcon">🌙</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- 기본 정보 카드 -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">실험 제목</label>
+          <input id="expTitle" type="text" placeholder="예: 옴의 법칙 및 저항 측정" oninput="saveState()"
+            class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">작성자 / 학번</label>
+          <input id="expAuthor" type="text" placeholder="예: 2026XXXX 홍길동" oninput="saveState()"
+            class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">실험 날짜</label>
+          <input id="expDate" type="date" oninput="saveState()"
+            class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">기본 단위 (일괄 적용)</label>
+          <div class="flex gap-2">
+            <input id="defaultUnit" type="text" placeholder="예: V, mA, Ω" value="Ω"
+              class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <button onclick="applyUnitToAll()" class="px-3 py-2 rounded-lg bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-xs font-semibold whitespace-nowrap">적용</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 통계 요약 카드 -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <p class="text-xs text-slate-500 dark:text-slate-400">측정 항목 수</p>
+        <p id="statCount" class="text-2xl font-bold mt-1">0</p>
+      </div>
+      <div class="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <p class="text-xs text-slate-500 dark:text-slate-400">평균 오차율</p>
+        <p id="statAvg" class="text-2xl font-bold mt-1 text-brand-600 dark:text-brand-500">0.00%</p>
+      </div>
+      <div class="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <p class="text-xs text-slate-500 dark:text-slate-400">최대 오차율</p>
+        <p id="statMax" class="text-2xl font-bold mt-1 text-rose-500">0.00%</p>
+      </div>
+      <div class="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <p class="text-xs text-slate-500 dark:text-slate-400">최소 오차율</p>
+        <p id="statMin" class="text-2xl font-bold mt-1 text-emerald-500">0.00%</p>
+      </div>
+    </section>
+
+    <!-- 메인 작업 영역: 표 + 그래프 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- 좌측: 측정 데이터 표 -->
+      <section class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 class="font-bold text-base">측정 데이터 표</h2>
+          <div class="flex items-center gap-2">
+            <button onclick="addRow()" class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">+ 행 추가</button>
+            <button onclick="resetRows()" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium">초기화</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto -mx-2 px-2">
+          <table class="w-full text-sm text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-xs">
+                <th class="py-2 px-2 font-semibold">항목명</th>
+                <th class="py-2 px-2 font-semibold text-right">이론값</th>
+                <th class="py-2 px-2 font-semibold text-right">측정값</th>
+                <th class="py-2 px-2 font-semibold text-center w-16">단위</th>
+                <th class="py-2 px-2 font-semibold text-right">오차</th>
+                <th class="py-2 px-2 font-semibold text-right">오차율(%)</th>
+                <th class="py-2 px-1 w-8"></th>
+              </tr>
+            </thead>
+            <tbody id="tableBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+
+        <!-- 내보내기 액션 버튼 -->
+        <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-2">
+          <button onclick="copyHtmlTable()" class="flex-1 min-w-[140px] px-3 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+            <span>한글(HWP)·워드 표 복사</span>
+          </button>
+          <button onclick="copySummaryText()" class="px-3 py-2.5 rounded-xl bg-brand-50 dark:bg-brand-500/10 text-brand-700 dark:text-brand-400 hover:bg-brand-100 dark:hover:bg-brand-500/20 text-xs font-semibold transition">
+            고찰용 요약 복사
+          </button>
+          <button onclick="downloadCSV()" class="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold transition">
+            CSV (엑셀)
+          </button>
+        </div>
+      </section>
+
+      <!-- 우측: 실시간 그래프 -->
+      <section class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-bold text-base">실시간 비교 그래프</h2>
+          <div class="flex items-center gap-1.5">
+            <select id="chartType" onchange="updateChart()" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-medium">
+              <option value="bar">막대 그래프</option>
+              <option value="line">꺾은선 그래프</option>
+            </select>
+            <button onclick="downloadChartPNG()" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold">PNG 저장</button>
+          </div>
+        </div>
+        <div class="relative flex-1 min-h-[260px] flex items-center justify-center">
+          <canvas id="expChart"></canvas>
+        </div>
+        <p class="mt-3 text-[11px] text-slate-400 text-center">이론값과 측정값이 실시간으로 비교되며 고해상도 PNG로 저장할 수 있습니다.</p>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- 로딩 오버레이 -->
+  <div id="loadingOverlay" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl p-6 max-w-xs w-full text-center shadow-xl border border-slate-200 dark:border-slate-800">
+      <div class="w-10 h-10 border-4 border-brand-500 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+      <p class="font-bold text-sm">AI가 사진에서 표 추출 중...</p>
+      <p class="text-xs text-slate-500 mt-1">잠시만 기다려 주세요 (약 2~4초)</p>
+    </div>
+  </div>
+
+  <!-- Pro 요금제 / 한도 초과 모달 -->
+  <div id="proModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+      <div class="flex items-start justify-between mb-4">
+        <div>
+          <span class="inline-block px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold mb-1">LabNote Pass</span>
+          <h3 class="text-lg font-bold">오늘의 무료 AI 스캔을 모두 사용했어요</h3>
+        </div>
+        <button onclick="closeProModal()" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
+        오실로스코프 화면·손글씨 실험 노트 AI 스캔은 하루 3회 무료로 제공됩니다. 시험·과제 기간에 끊김 없이 쓰려면 패스를 확인해 보세요.
+      </p>
+
+      <div class="space-y-2.5 mb-5">
+        <div class="p-3.5 rounded-xl border-2 border-brand-500 bg-brand-50/50 dark:bg-brand-500/10 flex items-center justify-between">
+          <div>
+            <p class="font-bold text-sm">1학기 패스 (4개월)</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">AI 스캔 월 50회 + 광고 제거 + 우선 처리</p>
+          </div>
+          <span class="font-extrabold text-brand-600 dark:text-brand-400 text-base">4,900원</span>
+        </div>
+        <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+          <div>
+            <p class="font-bold text-sm">급할 때 크레딧 20회</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">유효기간 없이 필요할 때마다 사용</p>
+          </div>
+          <span class="font-bold text-sm">1,900원</span>
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <button onclick="simulateAiDemo()" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold">
+          데모 데이터로 체험
+        </button>
+        <button onclick="closeProModal()" class="flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">
+          확인
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 메시지 -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    const STORAGE_KEY = 'labnote_state_v2';
+    const QUOTA_KEY = 'labnote_daily_quota_v1';
+    const DAILY_LIMIT = 3;
+
+    let state = {
+      title: '옴의 법칙 및 저항 측정 실험',
+      author: '',
+      date: new Date().toISOString().split('T')[0],
+      defaultUnit: 'Ω',
+      rows: [
+        { label: 'R1', theoretical: 100, measured: 98.4, unit: 'Ω' },
+        { label: 'R2', theoretical: 220, measured: 215.6, unit: 'Ω' },
+        { label: 'R3', theoretical: 330, measured: 336.2, unit: 'Ω' },
+        { label: 'R4', theoretical: 470, measured: 461.0, unit: 'Ω' }
+      ]
+    };
+
+    let chartInstance = null;
+
+    function init() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try { state = { ...state, ...JSON.parse(saved) }; } catch (e) {}
+      }
+      document.getElementById('expTitle').value = state.title || '';
+      document.getElementById('expAuthor').value = state.author || '';
+      document.getElementById('expDate').value = state.date || new Date().toISOString().split('T')[0];
+      document.getElementById('defaultUnit').value = state.defaultUnit || '';
+      renderQuota();
+      renderTable();
+      updateChart();
+    }
+
+    function saveState() {
+      state.title = document.getElementById('expTitle').value;
+      state.author = document.getElementById('expAuthor').value;
+      state.date = document.getElementById('expDate').value;
+      state.defaultUnit = document.getElementById('defaultUnit').value;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function getQuota() {
+      const today = new Date().toISOString().split('T')[0];
+      try {
+        const q = JSON.parse(localStorage.getItem(QUOTA_KEY));
+        if (q && q.date === today) return q;
+      } catch (e) {}
+      return { date: today, left: DAILY_LIMIT };
+    }
+
+    function decrementQuota() {
+      const q = getQuota();
+      q.left = Math.max(0, q.left - 1);
+      localStorage.setItem(QUOTA_KEY, JSON.stringify(q));
+      renderQuota();
+    }
+
+    function renderQuota() {
+      const q = getQuota();
+      document.getElementById('quotaBadge').textContent = `${q.left}/${DAILY_LIMIT}`;
+    }
+
+    function calcError(t, m) {
+      const err = m - t;
+      const pct = t !== 0 ? Math.abs(err / t) * 100 : 0;
+      return { err, pct };
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = '';
+
+      let pcts = [];
+      state.rows.forEach((row, idx) => {
+        const t = parseFloat(row.theoretical) || 0;
+        const m = parseFloat(row.measured) || 0;
+        const { err, pct } = calcError(t, m);
+        pcts.push(pct);
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/50 transition';
+        tr.innerHTML = `
+          <td class="py-1.5 px-1">
+            <input type="text" value="${escapeHtml(row.label)}" onchange="updateRow(${idx}, 'label', this.value)"
+              class="w-full px-2 py-1 rounded border border-transparent hover:border-slate-300 dark:hover:border-slate-600 focus:border-brand-500 bg-transparent focus:bg-white dark:focus:bg-slate-800 focus:outline-none text-xs font-medium" />
+          </td>
+          <td class="py-1.5 px-1">
+            <input type="number" step="any" value="${t}" oninput="updateRow(${idx}, 'theoretical', this.value)"
+              class="w-full text-right px-2 py-1 rounded border border-transparent hover:border-slate-300 dark:hover:border-slate-600 focus:border-brand-500 bg-transparent focus:bg-white dark:focus:bg-slate-800 focus:outline-none text-xs" />
+          </td>
+          <td class="py-1.5 px-1">
+            <input type="number" step="any" value="${m}" oninput="updateRow(${idx}, 'measured', this.value)"
+              class="w-full text-right px-2 py-1 rounded border border-transparent hover:border-slate-300 dark:hover:border-slate-600 focus:border-brand-500 bg-transparent focus:bg-white dark:focus:bg-slate-800 focus:outline-none text-xs" />
+          </td>
+          <td class="py-1.5 px-1">
+            <input type="text" value="${escapeHtml(row.unit || '')}" onchange="updateRow(${idx}, 'unit', this.value)"
+              class="w-full text-center px-1 py-1 rounded border border-transparent hover:border-slate-300 dark:hover:border-slate-600 focus:border-brand-500 bg-transparent focus:bg-white dark:focus:bg-slate-800 focus:outline-none text-xs" />
+          </td>
+          <td class="py-1.5 px-2 text-right text-xs text-slate-600 dark:text-slate-300">${err >= 0 ? '+' : ''}${err.toFixed(2)}</td>
+          <td class="py-1.5 px-2 text-right text-xs font-semibold ${pct > 5 ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}">${pct.toFixed(2)}%</td>
+          <td class="py-1.5 px-1 text-center">
+            <button onclick="deleteRow(${idx})" class="text-slate-300 hover:text-rose-500 text-sm" title="삭제">&times;</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('statCount').textContent = state.rows.length;
+      if (pcts.length > 0) {
+        const avg = pcts.reduce((a, b) => a + b, 0) / pcts.length;
+        document.getElementById('statAvg').textContent = avg.toFixed(2) + '%';
+        document.getElementById('statMax').textContent = Math.max(...pcts).toFixed(2) + '%';
+        document.getElementById('statMin').textContent = Math.min(...pcts).toFixed(2) + '%';
+      } else {
+        document.getElementById('statAvg').textContent = '0.00%';
+        document.getElementById('statMax').textContent = '0.00%';
+        document.getElementById('statMin').textContent = '0.00%';
+      }
+    }
+
+    function updateRow(idx, key, val) {
+      if (key === 'theoretical' || key === 'measured') {
+        state.rows[idx][key] = parseFloat(val) || 0;
+      } else {
+        state.rows[idx][key] = val;
+      }
+      saveState();
+      renderTable();
+      updateChart();
+    }
+
+    function addRow() {
+      const n = state.rows.length + 1;
+      state.rows.push({ label: `항목 ${n}`, theoretical: 0, measured: 0, unit: state.defaultUnit || '' });
+      saveState();
+      renderTable();
+      updateChart();
+    }
+
+    function deleteRow(idx) {
+      state.rows.splice(idx, 1);
+      saveState();
+      renderTable();
+      updateChart();
+    }
+
+    function resetRows() {
+      if (!confirm('모든 측정 데이터를 초기화할까요?')) return;
+      state.rows = [];
+      saveState();
+      renderTable();
+      updateChart();
+      showToast('데이터가 초기화되었습니다.');
+    }
+
+    function applyUnitToAll() {
+      const u = document.getElementById('defaultUnit').value;
+      state.defaultUnit = u;
+      state.rows.forEach(r => r.unit = u);
+      saveState();
+      renderTable();
+      showToast(`모든 행의 단위를 '${u}'(으)로 적용했습니다.`);
+    }
+
+    function updateChart() {
+      const ctx = document.getElementById('expChart').getContext('2d');
+      const type = document.getElementById('chartType').value;
+      const isDark = document.documentElement.classList.contains('dark');
+      const gridColor = isDark ? 'rgba(148, 163, 184, 0.15)' : 'rgba(148, 163, 184, 0.25)';
+      const textColor = isDark ? '#cbd5e1' : '#475569';
+
+      if (chartInstance) chartInstance.destroy();
+
+      chartInstance = new Chart(ctx, {
+        type,
+        data: {
+          labels: state.rows.map(r => r.label),
+          datasets: [
+            {
+              label: '이론값',
+              data: state.rows.map(r => r.theoretical),
+              backgroundColor: 'rgba(59, 130, 246, 0.7)',
+              borderColor: '#2563eb',
+              borderWidth: 2,
+              borderRadius: 6,
+              tension: 0.25
+            },
+            {
+              label: '측정값',
+              data: state.rows.map(r => r.measured),
+              backgroundColor: 'rgba(16, 185, 129, 0.7)',
+              borderColor: '#059669',
+              borderWidth: 2,
+              borderRadius: 6,
+              tension: 0.25
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: textColor, font: { size: 12 } } }
+          },
+          scales: {
+            x: { ticks: { color: textColor }, grid: { color: gridColor } },
+            y: { ticks: { color: textColor }, grid: { color: gridColor } }
+          }
+        }
+      });
+    }
+
+    function downloadChartPNG() {
+      const link = document.createElement('a');
+      link.download = `${state.title || 'labnote_chart'}.png`;
+      link.href = document.getElementById('expChart').toDataURL('image/png', 1.0);
+      link.click();
+      showToast('그래프 PNG가 저장되었습니다.');
+    }
+
+    async function copyHtmlTable() {
+      const rowsHtml = state.rows.map(r => {
+        const { err, pct } = calcError(Number(r.theoretical) || 0, Number(r.measured) || 0);
+        return `<tr>
+          <td style="border:1px solid #333;padding:6px 10px;text-align:center;">${escapeHtml(r.label)}</td>
+          <td style="border:1px solid #333;padding:6px 10px;text-align:right;">${r.theoretical}</td>
+          <td style="border:1px solid #333;padding:6px 10px;text-align:right;">${r.measured}</td>
+          <td style="border:1px solid #333;padding:6px 10px;text-align:center;">${escapeHtml(r.unit || '')}</td>
+          <td style="border:1px solid #333;padding:6px 10px;text-align:right;">${err >= 0 ? '+' : ''}${err.toFixed(2)}</td>
+          <td style="border:1px solid #333;padding:6px 10px;text-align:right;">${pct.toFixed(2)}%</td>
+        </tr>`;
+      }).join('');
+
+      const html = `<table style="border-collapse:collapse;width:100%;font-size:10pt;font-family:'맑은 고딕',sans-serif;">
+        <thead>
+          <tr style="background:#f1f5f9;">
+            <th style="border:1px solid #333;padding:6px 10px;text-align:center;">항목명</th>
+            <th style="border:1px solid #333;padding:6px 10px;text-align:center;">이론값</th>
+            <th style="border:1px solid #333;padding:6px 10px;text-align:center;">측정값</th>
+            <th style="border:1px solid #333;padding:6px 10px;text-align:center;">단위</th>
+            <th style="border:1px solid #333;padding:6px 10px;text-align:center;">오차</th>
+            <th style="border:1px solid #333;padding:6px 10px;text-align:center;">오차율(%)</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>`;
+
+      try {
+        const blobHtml = new Blob([html], { type: 'text/html' });
+        const blobText = new Blob([state.rows.map(r => `${r.label}\t${r.theoretical}\t${r.measured}\t${r.unit}`).join('\n')], { type: 'text/plain' });
+        await navigator.clipboard.write([new ClipboardItem({ 'text/html': blobHtml, 'text/plain': blobText })]);
+        showToast('한글(HWP)·워드에 바로 Ctrl+V 하세요!');
+      } catch (e) {
+        const temp = document.createElement('div');
+        temp.innerHTML = html;
+        temp.style.position = 'fixed';
+        temp.style.left = '-9999px';
+        document.body.appendChild(temp);
+        const range = document.createRange();
+        range.selectNodeContents(temp);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.execCommand('copy');
+        sel.removeAllRanges();
+        document.body.removeChild(temp);
+        showToast('표가 복사되었습니다. Ctrl+V로 붙여넣으세요!');
+      }
+    }
+
+    function copySummaryText() {
+      const avg = document.getElementById('statAvg').textContent;
+      const max = document.getElementById('statMax').textContent;
+      const min = document.getElementById('statMin').textContent;
+      const text = `[${state.title || '실험'}] 총 ${state.rows.length}개 항목을 측정한 결과, 평균 오차율은 ${avg}(최소 ${min}, 최대 ${max})로 나타났다. 측정값과 이론값 간의 차이는 계측기 내부 저항, 접촉 저항 및 환경적 요인에 기인한 것으로 분석된다.`;
+      navigator.clipboard.writeText(text).then(() => showToast('고찰용 요약 문장이 복사되었습니다.'));
+    }
+
+    function downloadCSV() {
+      const header = '항목명,이론값,측정값,단위,오차,오차율(%)\n';
+      const body = state.rows.map(r => {
+        const { err, pct } = calcError(Number(r.theoretical) || 0, Number(r.measured) || 0);
+        return `"${r.label}",${r.theoretical},${r.measured},"${r.unit || ''}",${err.toFixed(2)},${pct.toFixed(2)}`;
+      }).join('\n');
+      const blob = new Blob(['\uFEFF' + header + body], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `${state.title || 'labnote_data'}.csv`;
+      link.click();
+      showToast('엑셀 호환 CSV가 저장되었습니다.');
+    }
+
+    function triggerScan() {
+      const q = getQuota();
+      if (q.left <= 0) {
+        document.getElementById('proModal').classList.remove('hidden');
+        return;
+      }
+      document.getElementById('imageInput').click();
+    }
+
+    async function handleImageUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      event.target.value = '';
+
+      document.getElementById('loadingOverlay').classList.remove('hidden');
+
+      try {
+        const imageBase64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.readAsDataURL(file);
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+        });
+
+        const response = await fetch('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageBase64,
+            mimeType: file.type || 'image/jpeg'
+          })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || 'AI 분석에 실패했습니다.');
+        }
+
+        if (Array.isArray(data.rows) && data.rows.length > 0) {
+          state.rows = data.rows;
+          saveState();
+          renderTable();
+          updateChart();
+          decrementQuota();
+          showToast(`${data.rows.length}개 항목을 사진에서 추출했습니다!`);
+        } else {
+          showToast('표 데이터를 찾지 못했습니다. 다른 각도로 찍어보세요.');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('로컬/미배포 환경: /api/scan 배포 후 실제 작동합니다.');
+      } finally {
+        document.getElementById('loadingOverlay').classList.add('hidden');
+      }
+    }
+
+    function simulateAiDemo() {
+      state.rows = [
+        { label: 'CH1 (Vpp)', theoretical: 5.0, measured: 4.92, unit: 'V' },
+        { label: 'CH2 (Vpp)', theoretical: 3.3, measured: 3.24, unit: 'V' },
+        { label: '전류 I', theoretical: 15.0, measured: 14.6, unit: 'mA' }
+      ];
+      saveState();
+      renderTable();
+      updateChart();
+      closeProModal();
+      showToast('데모 스캔 데이터가 표에 적용되었습니다.');
+    }
+
+    function closeProModal() {
+      document.getElementById('proModal').classList.add('hidden');
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      document.getElementById('themeIcon').textContent = isDark ? '☀️' : '🌙';
+      updateChart();
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0');
+      setTimeout(() => t.classList.add('opacity-0'), 2500);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    init();
+  </script>
+</body>
+</html>
